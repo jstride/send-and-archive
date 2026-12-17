@@ -97,6 +97,25 @@ test('disabled option archives only the original message', async () => {
   assert.equal(harness.queryCalls.length, 0);
 });
 
+test('replies and forwards from Sent still send without archiving', async () => {
+  for (const [composeType, archiveWholeThread, folder] of [
+    ['reply', true, { id: 'sent', specialUse: ['sent'] }],
+    ['forward', false, { id: 'older-client-sent', type: 'sent' }]
+  ]) {
+    const harness = createHarness({ composeType });
+    harness.original.folder = folder;
+    let sent = false;
+    global.messenger.compose.sendMessage = async () => { sent = true; };
+    background.setSettingsForTesting({ archiveWholeThread, showNotifications: false });
+
+    await background.sendAndArchive(10);
+
+    assert.equal(sent, true);
+    assert.deepEqual(harness.archiveCalls, []);
+    assert.deepEqual(harness.notifications, []);
+  }
+});
+
 test('compose action proceeds immediately without a managed release API', async () => {
   createHarness();
 

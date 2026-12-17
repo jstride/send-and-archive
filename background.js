@@ -211,7 +211,7 @@ async function sendAndArchive(tabId) {
       console.log('Message sent successfully');
 
       // Archive only after sending has completed successfully.
-      await archiveMessages(archivePlan);
+      await archiveMessages(archivePlan, originalMessageId);
 
     } catch (sendError) {
       console.error('Error sending message:', sendError);
@@ -340,9 +340,20 @@ async function resolveThreadMessageIds(originalMessageId) {
  * Archive messages using Thunderbird's built-in archive functionality.
  * Note: This function assumes archive folder is configured (checked before button is enabled)
  * @param {{messageIds: number[], wholeThread: boolean, incomplete: boolean}} archivePlan
+ * @param {number} originalMessageId
  */
-async function archiveMessages(archivePlan) {
+async function archiveMessages(archivePlan, originalMessageId) {
   try {
+    // Whole-thread plans are scoped to the original's folder. That folder
+    // can itself be Sent when replying to or forwarding an outgoing message.
+    const { folder } = await messenger.messages.get(originalMessageId);
+    if (!folder) {
+      throw new Error('Could not verify the original message’s folder');
+    }
+    if (folder.specialUse?.includes('sent') || folder.type === 'sent') {
+      return;
+    }
+
     console.log('Archiving messages:', archivePlan.messageIds);
 
     // Use Thunderbird's built-in archive functionality
